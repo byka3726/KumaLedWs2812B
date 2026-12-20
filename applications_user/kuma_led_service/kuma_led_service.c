@@ -23,6 +23,7 @@ struct KumaLedService {
     bool suspended;
     bool otg_owned;
     LedDriver* driver;
+    bool config_dirty;
 };
 
 typedef struct {
@@ -52,19 +53,11 @@ static void kuma_led_update_power(KumaLedService* service, bool requested) {
 static void kuma_led_release_driver(KumaLedService* service) {
     kuma_led_update_power(service, false);
     if(service->driver) {
-        KumaLedConfig off = {
-            .led_count = KUMA_LED_MAX_COUNT,
-            .effect = 0,
-            .speed = 0,
-            .brightness = 0,
-            .enable_5v = false,
-        };
         // Clear the strip before releasing the timer and DMA channels.
         for(uint32_t i = 0; i < KUMA_LED_MAX_COUNT; i++) {
             led_driver_set_led(service->driver, i, 0);
         }
         led_driver_transmit(service->driver, true);
-        UNUSED(off);
         led_driver_free(service->driver);
         service->driver = NULL;
     }
@@ -163,22 +156,6 @@ static void kuma_led_render(LedDriver* driver, const KumaLedConfig* config, uint
     led_driver_transmit(driver, true);
 }
 
-static bool kuma_led_power_owned = false;
-
-static void kuma_led_update_power(bool requested) {
-    if(requested && !furi_hal_power_is_otg_enabled()) {
-        for(uint8_t attempt = 0; attempt < 4; attempt++) {
-            if(furi_hal_power_enable_otg()) {
-                kuma_led_power_owned = true;
-                break;
-            }
-        }
-    } else if(!requested && kuma_led_power_owned) {
-        furi_hal_power_disable_otg();
-        kuma_led_power_owned = false;
-    }
-}
-
 int32_t kuma_led_service(void* context) {
     UNUSED(context);
 
@@ -192,6 +169,7 @@ int32_t kuma_led_service(void* context) {
         .suspended = false,
         .otg_owned = false,
         .driver = NULL,
+        .config_dirty = true,
     };
     service.mutex = furi_mutex_alloc(FuriMutexTypeNormal);
     furi_check(service.mutex);
@@ -231,8 +209,9 @@ int32_t kuma_led_service(void* context) {
                     .suspended = service.suspended,
                 };
                 if(config.speed > 0) phase += config.speed;
-                if(!was_running || config.speed > 0) {
+                if(!was_running || config.speed > 0 || service.config_dirty) {
                     kuma_led_render(service.driver, &config, phase);
+                    service.config_dirty = false;
                 }
                 was_running = true;
             }
@@ -266,6 +245,7 @@ void kuma_led_service_set_config(
     service->speed = speed;
     service->brightness = brightness;
     service->enable_5v = enable_5v;
+    service->config_dirty = true;
     furi_mutex_release(service->mutex);
 }
 
