@@ -1,9 +1,13 @@
 App(
     appid="kuma_led_app",
     name="Kuma LED",
-    apptype=FlipperAppType.APP,
+    apptype=FlipperAppType.EXTERNAL,
     entry_point="kuma_led_app",
+    fap_version=(1, 0),
     stack_size=3 * 1024,
     requires=["gui", "kuma_led_service"],
     order=55,
+    fap_category="GPIO",
+    fap_author="Kuma LED",
+    fap_description="WS2812B background controller for Kuma Flipper",
 )
