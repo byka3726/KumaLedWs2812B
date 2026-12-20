@@ -1,4 +1,4 @@
-name: Build Kuma LED Control (Momentum SDK 87)
+name: Build Kuma LED Control (Momentum API 87.0)
 
 on:
   workflow_dispatch:
@@ -26,7 +26,16 @@ jobs:
 
       - name: Checkout Momentum firmware branch
         run: |
-          git clone --depth 1 --branch mntm-012 https://github.com/Next-Flip/Momentum-Firmware.git momentum
+          git clone https://github.com/Next-Flip/Momentum-Firmware.git momentum
+          cd momentum
+          git checkout e1784e7418d8b074e971983ceb6fef0f37e52ae4
+          cd ..
+
+      - name: Match device API version
+        working-directory: momentum
+        run: |
+          sed -i 's/^Version,+,87\.1,/Version,+,87.0,/' targets/f7/api_symbols.csv
+          grep '^Version,' targets/f7/api_symbols.csv
 
       - name: Install app in firmware tree
         run: |
