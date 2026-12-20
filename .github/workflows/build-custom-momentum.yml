@@ -8,6 +8,10 @@ on:
       - "applications_user/**"
       - ".github/workflows/build-custom-momentum.yml"
 
+concurrency:
+  group: kuma-momentum-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
