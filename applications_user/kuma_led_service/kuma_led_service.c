@@ -262,3 +262,10 @@ void kuma_led_service_stop(KumaLedService* service) {
     service->running = false;
     furi_mutex_release(service->mutex);
 }
+
+void kuma_led_service_controller_enter(KumaLedService* service) {
+    furi_check(service);
+    furi_mutex_acquire(service->mutex, FuriWaitForever);
+    service->suspended = false;
+    furi_mutex_release(service->mutex);
+}
