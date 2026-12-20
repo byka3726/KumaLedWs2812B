@@ -130,6 +130,7 @@ static KumaLedApp* kuma_led_app_alloc(void) {
     app->brightness = 5;
     app->enable_5v = false;
     app->service = furi_record_open(RECORD_KUMA_LED);
+    kuma_led_service_controller_enter(app->service);
 
     Gui* gui = furi_record_open(RECORD_GUI);
     app->dispatcher = view_dispatcher_alloc();
