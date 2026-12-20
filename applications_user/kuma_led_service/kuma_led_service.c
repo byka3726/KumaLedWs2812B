@@ -2,7 +2,7 @@
 
 #include <furi.h>
 #include <furi_hal.h>
-#include <furi_hal_power.h>
+#include "../power/power_service/power.h"
 #include "../../applications/services/loader/loader.h"
 
 #include "led_driver.h"
@@ -28,17 +28,15 @@ typedef struct {
 } KumaLedServiceState;
 
 static void kuma_led_update_power(KumaLedServiceState* service, bool requested) {
-    if(requested && !furi_hal_power_is_otg_enabled()) {
-        for(uint8_t attempt = 0; attempt < 4; attempt++) {
-            if(furi_hal_power_enable_otg()) {
-                service->otg_owned = true;
-                break;
-            }
-        }
+    Power* power = furi_record_open(RECORD_POWER);
+    if(requested && !power_is_otg_enabled(power)) {
+        power_enable_otg(power, true);
+        service->otg_owned = true;
     } else if(!requested && service->otg_owned) {
-        furi_hal_power_disable_otg();
+        power_enable_otg(power, false);
         service->otg_owned = false;
     }
+    furi_record_close(RECORD_POWER);
 }
 
 static void kuma_led_release_driver(KumaLedServiceState* service) {
