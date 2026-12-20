@@ -249,6 +249,8 @@ void led_driver_transmit(LedDriver* led_driver, bool transmit_if_clean) {
 
     furi_hal_gpio_init(led_driver->gpio, GpioModeOutputPushPull, GpioPullNo, GpioSpeedVeryHigh);
     furi_hal_gpio_write(led_driver->gpio, false);
+    // Guarantee the WS2812B reset/latch interval before starting a new frame.
+    furi_delay_us(LED_DRIVER_TRESETL / 1000U);
 
     const uint32_t bit_set = led_driver->gpio->pin << GPIO_BSRR_BS0_Pos;
     const uint32_t bit_reset = led_driver->gpio->pin << GPIO_BSRR_BR0_Pos;
