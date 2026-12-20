@@ -1,0 +1,51 @@
+name: Build Kuma LED Control (Momentum SDK 87)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app.c'
+      - 'application.fam'
+      - 'led_driver.c'
+      - 'led_driver.h'
+      - 'app.png'
+      - '.github/workflows/build-fap.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout app sources
+        uses: actions/checkout@v4
+        with:
+          path: app
+
+      - name: Checkout Momentum firmware branch
+        run: |
+          git clone --depth 1 --branch mntm-012 https://github.com/Next-Flip/Momentum-Firmware.git momentum
+
+      - name: Install app in firmware tree
+        run: |
+          mkdir -p momentum/applications_user/kuma_led_control
+          cp app/app.c app/application.fam app/led_driver.c app/led_driver.h app/app.png momentum/applications_user/kuma_led_control/
+
+      - name: Build FAP
+        working-directory: momentum
+        run: ./fbt fap_kuma_led_control
+
+      - name: Collect FAP
+        run: |
+          mkdir -p output
+          find momentum/dist -type f -name 'kuma_led_control.fap' -exec cp {} output/ \;
+          test -s output/kuma_led_control.fap
+
+      - name: Upload FAP
+        uses: actions/upload-artifact@v4
+        with:
+          name: kuma-led-control-momentum-87
+          path: output/kuma_led_control.fap
+          if-no-files-found: error
