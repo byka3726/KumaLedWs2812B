@@ -41,7 +41,7 @@ static void kuma_led_update_power(KumaLedServiceState* service, bool requested) 
     }
 }
 
-static void kuma_led_release_driver(KumaLedService* service) {
+static void kuma_led_release_driver(KumaLedServiceState* service) {
     if(service->driver) {
         // Clear the strip before releasing the timer and DMA channels.
         for(uint32_t i = 0; i < KUMA_LED_MAX_COUNT; i++) {
@@ -58,7 +58,7 @@ static void kuma_led_release_driver(KumaLedService* service) {
 
 static void kuma_led_loader_callback(const void* message, void* context) {
     furi_assert(context);
-    KumaLedService* service = context;
+    KumaLedServiceState* service = context;
     const LoaderEvent* event = message;
 
     if(event->type == LoaderEventTypeApplicationBeforeLoad) {
@@ -157,7 +157,7 @@ static void kuma_led_render(LedDriver* driver, const KumaLedConfig* config, uint
     led_driver_transmit(driver, true);
 }
 
-static void kuma_led_process_command(KumaLedService* service, const KumaLedCommand* command) {
+static void kuma_led_process_command(KumaLedServiceState* service, const KumaLedCommand* command) {
     switch(command->type) {
     case KumaLedCommandSetConfig:
         if(command->config.led_count >= 1 && command->config.led_count <= KUMA_LED_MAX_COUNT &&
