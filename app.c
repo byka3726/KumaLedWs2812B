@@ -218,9 +218,9 @@ static void led_tester_setting_led_pin_change(VariableItem* item) {
 
 // Settings for configuring how many LEDs to enable.
 static const char* setting_led_count_config_label = "LED Count";
-static uint16_t setting_led_count_values[] = {1, 5, 10, 15, 20, 30, 40, 50, 60, 75, 100, 125, 150};
+static uint16_t setting_led_count_values[] = {1, 5, 8, 10, 15, 20, 30, 40, 50, 60, 75, 100, 125, 150};
 static char* setting_led_count_names[] =
-    {"1", "5", "10", "15", "20", "30", "40", "50", "60", "75", "100", "125", "150"};
+    {"1", "5", "8", "10", "15", "20", "30", "40", "50", "60", "75", "100", "125", "150"};
 static uint8_t setting_led_count_default_index = 5; // 30 LEDs
 static void led_tester_setting_led_count_change(VariableItem* item) {
     LedTesterApp* app = variable_item_get_context(item);
@@ -234,7 +234,8 @@ static void led_tester_setting_led_count_change(VariableItem* item) {
 // Settings for configuring which LED pattern to use.
 static const char* setting_led_pattern_config_label = "LED Pattern";
 static char* setting_led_pattern_names[] =
-    {"Red", "Green", "Blue", "White", "Rainbow", "Breathing", "Color Wipe", "Theater Chase"};
+    {"Red", "Green", "Blue", "White", "Rainbow", "Breathing", "Color Wipe", "Theater Chase",
+     "Alternating", "Scanner", "Sparkle", "Warm Pulse", "Gradient", "Running Lights", "Meteor", "Police"};
 static void led_tester_setting_led_pattern_change(VariableItem* item) {
     LedTesterApp* app = variable_item_get_context(item);
     LedTesterModel* model = app->model;
@@ -337,6 +338,45 @@ static bool led_tester_custom_event_callback(void* context, uint32_t event) {
             break;
         case 7: // Theater chase
             c = ((i + phase) % 3 == 0) ? 0xFFFFFF : 0;
+            break;
+        case 8: // Alternating colors
+            c = ((i + phase) & 1) ? 0x00A0FF : 0xFF3000;
+            break;
+        case 9: { // Scanner
+            uint32_t pos = phase % (count > 1 ? (count - 1) * 2 : 1);
+            if(pos >= count) pos = (count - 1) * 2 - pos;
+            c = (i == pos) ? 0xFF0000 : 0;
+            break;
+        }
+        case 10: // Sparkle
+            c = (((i * 37 + phase * 19) % 23) == 0) ? 0xFFFFFF : 0x001040;
+            break;
+        case 11: { // Warm pulse
+            uint32_t v = 40 + ((phase * 7) % 180);
+            if(v > 110) v = 220 - v;
+            c = (v << 16) | ((v / 3) << 8);
+            break;
+        }
+        case 12: { // Gradient
+            uint8_t v = (uint8_t)((i * 255 / (count ? count : 1) + phase * 2) & 255);
+            c = ((uint32_t)v << 16) | ((uint32_t)(255 - v) << 8) | 0x40;
+            break;
+        }
+        case 13: { // Running lights
+            uint32_t v = ((i + phase) % 6) * 42;
+            if(v > 126) v = 252 - v;
+            c = (v << 16) | (v << 8) | v;
+            break;
+        }
+        case 14: { // Meteor
+            uint32_t head = phase % (count ? count : 1);
+            uint32_t distance = (head + count - i) % (count ? count : 1);
+            uint32_t v = distance < 4 ? 255 - distance * 60 : 0;
+            c = (v << 16) | (v << 8) | v;
+            break;
+        }
+        case 15: // Police
+            c = ((i + phase) % 8 < 4) ? 0xFF0000 : 0x0000FF;
             break;
         default: c = 0; break;
         }
