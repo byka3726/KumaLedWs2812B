@@ -6,5 +6,4 @@ App(
     stack_size=2 * 1024,
     requires=["loader"],
     order=90,
-    sdk_headers=["kuma_led_service.h"],
 )
