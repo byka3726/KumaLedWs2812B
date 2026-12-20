@@ -257,17 +257,11 @@ static bool led_tester_custom_event_callback(void* context, uint32_t event) {
         app->model->timer_counter++;
     }
 
-    uint8_t offset = (app->model->led_divisor == -1) ?
-                         0 :
-                         (app->model->timer_counter / app->model->led_divisor) & 0x3;
-
-    uint32_t rgb[4] = {0};
     uint32_t count = app->model->led_count;
     uint32_t phase = app->model->timer_counter;
     // Eight effects. Values are generated per pixel before brightness scaling.
     for(uint32_t i = 0; i < count; i++) {
         uint32_t c = 0;
-        uint32_t pos = (i + phase) % (count ? count : 1);
         switch(app->model->led_pattern_index) {
         case 0: c = 0xFF0000; break; // Red
         case 1: c = 0x00FF00; break; // Green
