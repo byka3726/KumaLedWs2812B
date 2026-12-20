@@ -3,6 +3,7 @@
 #include <furi.h>
 #include <furi_hal.h>
 #include <furi_hal_power.h>
+#include <loader.h>
 
 #include "led_driver.h"
 
@@ -19,6 +20,9 @@ struct KumaLedService {
     uint8_t speed;
     uint8_t brightness;
     bool enable_5v;
+    bool suspended;
+    bool otg_owned;
+    LedDriver* driver;
 };
 
 typedef struct {
@@ -28,19 +32,60 @@ typedef struct {
     uint8_t speed;
     uint8_t brightness;
     bool enable_5v;
+    bool suspended;
 } KumaLedConfig;
 
-static KumaLedConfig kuma_led_snapshot(KumaLedService* service) {
-    KumaLedConfig config;
-    furi_mutex_acquire(service->mutex, FuriWaitForever);
-    config.running = service->running;
-    config.led_count = service->led_count;
-    config.effect = service->effect;
-    config.speed = service->speed;
-    config.brightness = service->brightness;
-    config.enable_5v = service->enable_5v;
-    furi_mutex_release(service->mutex);
-    return config;
+static void kuma_led_update_power(KumaLedService* service, bool requested) {
+    if(requested && !furi_hal_power_is_otg_enabled()) {
+        for(uint8_t attempt = 0; attempt < 4; attempt++) {
+            if(furi_hal_power_enable_otg()) {
+                service->otg_owned = true;
+                break;
+            }
+        }
+    } else if(!requested && service->otg_owned) {
+        furi_hal_power_disable_otg();
+        service->otg_owned = false;
+    }
+}
+
+static void kuma_led_release_driver(KumaLedService* service) {
+    kuma_led_update_power(service, false);
+    if(service->driver) {
+        KumaLedConfig off = {
+            .led_count = KUMA_LED_MAX_COUNT,
+            .effect = 0,
+            .speed = 0,
+            .brightness = 0,
+            .enable_5v = false,
+        };
+        // Clear the strip before releasing the timer and DMA channels.
+        for(uint32_t i = 0; i < KUMA_LED_MAX_COUNT; i++) {
+            led_driver_set_led(service->driver, i, 0);
+        }
+        led_driver_transmit(service->driver, true);
+        UNUSED(off);
+        led_driver_free(service->driver);
+        service->driver = NULL;
+    }
+}
+
+static void kuma_led_loader_callback(const void* message, void* context) {
+    furi_assert(context);
+    KumaLedService* service = context;
+    const LoaderEvent* event = message;
+
+    if(event->type == LoaderEventTypeApplicationBeforeLoad) {
+        // Release TIM2 and DMA before another application can use RFID/digital signal features.
+        furi_mutex_acquire(service->mutex, FuriWaitForever);
+        service->suspended = true;
+        kuma_led_release_driver(service);
+        furi_mutex_release(service->mutex);
+    } else if(event->type == LoaderEventTypeNoMoreAppsInQueue) {
+        furi_mutex_acquire(service->mutex, FuriWaitForever);
+        service->suspended = false;
+        furi_mutex_release(service->mutex);
+    }
 }
 
 static uint32_t kuma_led_color(uint8_t effect, uint32_t i, uint32_t count, uint32_t phase) {
@@ -144,51 +189,58 @@ int32_t kuma_led_service(void* context) {
         .speed = 1,
         .brightness = 5,
         .enable_5v = false,
+        .suspended = false,
+        .otg_owned = false,
+        .driver = NULL,
     };
     service.mutex = furi_mutex_alloc(FuriMutexTypeNormal);
     furi_check(service.mutex);
     furi_record_create(RECORD_KUMA_LED, &service);
 
-    const GpioPin* const data_pin = &gpio_ext_pc3;
-    LedDriver* driver = NULL;
+    Loader* loader = furi_record_open(RECORD_LOADER);
+    furi_pubsub_subscribe(loader_get_pubsub(loader), kuma_led_loader_callback, &service);
+
     uint32_t phase = 0;
     bool was_running = false;
 
     FURI_LOG_I(TAG, "WS2812B service ready on C3");
 
     for(;;) {
-        KumaLedConfig config = kuma_led_snapshot(&service);
+        furi_mutex_acquire(service.mutex, FuriWaitForever);
+        const bool active = service.running && !service.suspended;
 
-        if(config.running) {
-            if(!driver) {
-                driver = led_driver_alloc(KUMA_LED_MAX_COUNT, data_pin);
-                if(!driver) {
+        if(active) {
+            if(!service.driver) {
+                service.driver = led_driver_alloc(KUMA_LED_MAX_COUNT, &gpio_ext_pc3);
+                if(!service.driver) {
                     FURI_LOG_E(TAG, "LED driver allocation failed");
-                    furi_delay_ms(KUMA_LED_FRAME_MS);
-                    continue;
+                } else {
+                    was_running = false;
                 }
-                was_running = false;
             }
 
-            kuma_led_update_power(config.enable_5v);
-            if(config.speed > 0) phase += config.speed;
-            if(!was_running || config.speed > 0) {
-                kuma_led_render(driver, &config, phase);
+            if(service.driver) {
+                kuma_led_update_power(&service, service.enable_5v);
+                KumaLedConfig config = {
+                    .running = true,
+                    .led_count = service.led_count,
+                    .effect = service.effect,
+                    .speed = service.speed,
+                    .brightness = service.brightness,
+                    .enable_5v = service.enable_5v,
+                    .suspended = service.suspended,
+                };
+                if(config.speed > 0) phase += config.speed;
+                if(!was_running || config.speed > 0) {
+                    kuma_led_render(service.driver, &config, phase);
+                }
+                was_running = true;
             }
-            was_running = true;
         } else {
-            kuma_led_update_power(false);
-            if(driver) {
-                KumaLedConfig off = config;
-                off.led_count = KUMA_LED_MAX_COUNT;
-                off.effect = 0;
-                off.brightness = 0;
-                kuma_led_render(driver, &off, phase);
-                led_driver_free(driver);
-                driver = NULL;
-            }
+            kuma_led_release_driver(&service);
             was_running = false;
         }
+        furi_mutex_release(service.mutex);
 
         furi_delay_ms(KUMA_LED_FRAME_MS);
     }
