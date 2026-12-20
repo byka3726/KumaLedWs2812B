@@ -145,9 +145,17 @@ static uint32_t kuma_led_color(uint8_t effect, uint32_t i, uint32_t count, uint3
 
 static void kuma_led_render(LedDriver* driver, const KumaLedConfig* config, uint32_t phase) {
     const uint32_t count = config->led_count ? config->led_count : 1;
+    uint32_t safe_brightness = config->brightness;
+    // Keep worst-case strip draw below roughly 600 mA when powered from Flipper's 5V rail.
+    if(config->enable_5v) {
+        const uint32_t power_limited_brightness = 1000U / count;
+        if(safe_brightness > power_limited_brightness) {
+            safe_brightness = power_limited_brightness;
+        }
+    }
     for(uint32_t i = 0; i < KUMA_LED_MAX_COUNT; i++) {
         uint32_t color = i < count ? kuma_led_color(config->effect, i, count, phase) : 0;
-        uint32_t br = config->brightness;
+        uint32_t br = safe_brightness;
         color = (((color >> 16) & 0xFF) * br / 100) << 16 |
                 (((color >> 8) & 0xFF) * br / 100) << 8 |
                 ((color & 0xFF) * br / 100);
