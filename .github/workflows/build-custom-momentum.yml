@@ -83,7 +83,11 @@ jobs:
           UPDATE_FILE="$(find dist -type f -name 'flipper-z-f7-update-*.tgz' -print -quit)"
           test -n "$UPDATE_FILE"
           cp "$UPDATE_FILE" ../output/
-          printf 'Momentum base: e1784e7418d8b074e971983ceb6fef0f37e52ae4\nKuma LED: background service + external controller FAP\nAPI: 87.0\nTarget: F7\n' > ../output/BUILD_INFO.txt
+          FAP_FILE="$(find dist/f7-C/apps/GPIO -type f -name 'kuma_led_app.fap' -print -quit)"
+          test -n "$FAP_FILE"
+          mkdir -p ../output/apps/GPIO
+          cp "$FAP_FILE" ../output/apps/GPIO/
+          printf 'Momentum base: e1784e7418d8b074e971983ceb6fef0f37e52ae4\nKuma LED: background service + external controller FAP\nAPI: 87.0\nTarget: F7\nFAP: apps/GPIO/kuma_led_app.fap\n' > ../output/BUILD_INFO.txt
 
       - name: Upload update package
         uses: actions/upload-artifact@v4
