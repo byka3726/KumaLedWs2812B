@@ -89,10 +89,12 @@ LedDriver* led_driver_alloc(int count_leds, const GpioPin* gpio) {
     furi_assert(gpio);
     furi_assert(count_leds && count_leds <= MAX_LED_COUNT);
 
-    LedDriver* led_driver = malloc(sizeof(LedDriver));
+    LedDriver* led_driver = calloc(1, sizeof(LedDriver));
+    furi_check(led_driver);
     led_driver_init_dma_gpio_update(led_driver, gpio);
     led_driver_init_dma_led_transition_timer(led_driver);
-    led_driver->led_data = malloc(MAX_LED_COUNT * sizeof(uint32_t));
+    led_driver->led_data = calloc(MAX_LED_COUNT, sizeof(uint32_t));
+    furi_check(led_driver->led_data);
     led_driver->dirty = true;
 
     led_driver->count_leds = count_leds;
