@@ -60,6 +60,7 @@ typedef struct {
 
 // Hack so that we can access the application object from a variable_item_list on_enter/exit callback.
 static LedTesterApp* global_app = NULL;
+static void led_tester_5v_power_off(void);
 
 /**
  * @brief      Callback for exiting the application.
@@ -105,7 +106,7 @@ static void led_tester_stop_leds(LedTesterApp* app) {
         app->timer = NULL;
     }
     if(app->led_driver) {
-        view_dispatcher_send_custom_event(app->view_dispatcher, LedTesterEventDeinit);
+        led_tester_custom_event_callback(app, LedTesterEventDeinit);
     }
     led_tester_5v_power_off();
 }
@@ -211,6 +212,7 @@ static void led_tester_setting_led_pin_change(VariableItem* item) {
     uint8_t index = variable_item_get_current_value_index(item);
     variable_item_set_current_value_text(item, setting_led_pin_names[index]);
     model->led_pin_index = index;
+    led_tester_settings_updated(app);
 }
 
 // Settings for configuring how many LEDs to enable.
@@ -391,6 +393,7 @@ static LedTesterApp* led_tester_app_alloc() {
     global_app = app;
 
     app->model = (LedTesterModel*)malloc(sizeof(LedTesterModel));
+    app->model->led_running = false;
 
     Gui* gui = furi_record_open(RECORD_GUI);
 
