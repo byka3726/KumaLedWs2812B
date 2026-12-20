@@ -13,6 +13,8 @@
 
 // Our application menu has 2 items.
 typedef enum {
+    LedTesterSubmenuIndexStart,
+    LedTesterSubmenuIndexStop,
     LedTesterSubmenuIndexLeds,
     LedTesterSubmenuIndexAbout,
 } LedTesterSubmenuIndex;
@@ -42,6 +44,7 @@ typedef struct {
     uint8_t led_max_brightness; // The maximum brightness (0-100)
     uint8_t timer_counter; // The current timer counter (used for auto-scrolling)
     bool enable_5v; // Enable 5V output
+    bool led_running; // LED animation is active
 } LedTesterModel;
 
 // The application object.
@@ -67,6 +70,11 @@ static LedTesterApp* global_app = NULL;
 */
 static uint32_t led_tester_navigation_exit_callback(void* _context) {
     UNUSED(_context);
+    LedTesterApp* app = global_app;
+    if(app && app->model && app->model->led_running) {
+        view_dispatcher_send_to_back(app->view_dispatcher);
+        return LedTesterViewSubmenu;
+    }
     return VIEW_NONE;
 }
 
@@ -88,9 +96,48 @@ static uint32_t led_tester_navigation_submenu_callback(void* _context) {
  * @param      context  The context - LedTesterApp object.
  * @param      index    The LedTesterSubmenuIndex item that was clicked.
 */
+static void led_tester_stop_leds(LedTesterApp* app) {
+    if(!app->model->led_running) return;
+    app->model->led_running = false;
+    if(app->timer) {
+        furi_timer_stop(app->timer);
+        furi_timer_free(app->timer);
+        app->timer = NULL;
+    }
+    if(app->led_driver) {
+        view_dispatcher_send_custom_event(app->view_dispatcher, LedTesterEventDeinit);
+    }
+    led_tester_5v_power_off();
+}
+
+static void led_tester_start_leds(LedTesterApp* app) {
+    if(app->model->led_running) {
+        view_dispatcher_send_to_back(app->view_dispatcher);
+        return;
+    }
+    app->led_driver =
+        led_driver_alloc(MAX_LED_COUNT, setting_led_pin_values[app->model->led_pin_index]);
+    if(!app->led_driver) {
+        FURI_LOG_E(TAG, "Failed to allocate LED driver");
+        return;
+    }
+    if(app->model->enable_5v) led_tester_5v_power_on();
+    app->model->led_running = true;
+    app->timer = furi_timer_alloc(led_tester_timer_callback, FuriTimerTypePeriodic, app);
+    furi_timer_start(app->timer, 250);
+    view_dispatcher_send_custom_event(app->view_dispatcher, LedTesterEventConfigChange);
+    view_dispatcher_send_to_back(app->view_dispatcher);
+}
+
 static void led_tester_submenu_callback(void* context, uint32_t index) {
     LedTesterApp* app = (LedTesterApp*)context;
     switch(index) {
+    case LedTesterSubmenuIndexStart:
+        led_tester_start_leds(app);
+        break;
+    case LedTesterSubmenuIndexStop:
+        led_tester_stop_leds(app);
+        break;
     case LedTesterSubmenuIndexLeds:
         view_dispatcher_switch_to_view(app->view_dispatcher, LedTesterViewLeds);
         break;
@@ -321,15 +368,7 @@ static bool led_tester_custom_event_callback(void* context, uint32_t event) {
  * @param      _context  The context - unused
 */
 void led_tester_enter_leds_callback(void* _context) {
-    // _context is variable_item_list, but it doesn't expose the item, so we can't get the context.
     UNUSED(_context);
-    // Hack, we use a global to access the app object.
-    LedTesterApp* app = (LedTesterApp*)global_app;
-    app->timer = furi_timer_alloc(led_tester_timer_callback, FuriTimerTypePeriodic, app);
-    furi_timer_start(app->timer, 250);
-    view_dispatcher_send_custom_event(app->view_dispatcher, LedTesterEventInitialized);
-    app->led_driver =
-        led_driver_alloc(MAX_LED_COUNT, setting_led_pin_values[app->model->led_pin_index]);
 }
 
 /**
@@ -339,14 +378,7 @@ void led_tester_enter_leds_callback(void* _context) {
  * @param      _context  The context - unused
 */
 void led_tester_exit_leds_callback(void* _context) {
-    // _context is variable_item_list, but it doesn't expose the item, so we can't get the context.
     UNUSED(_context);
-    // Hack, we use a global to access the app object.
-    LedTesterApp* app = (LedTesterApp*)global_app;
-    furi_timer_stop(app->timer);
-    furi_timer_free(app->timer);
-    app->timer = NULL;
-    view_dispatcher_send_custom_event(app->view_dispatcher, LedTesterEventDeinit);
 }
 
 /**
@@ -364,12 +396,16 @@ static LedTesterApp* led_tester_app_alloc() {
 
     app->view_dispatcher = view_dispatcher_alloc();
     view_dispatcher_enable_queue(app->view_dispatcher);
-    view_dispatcher_attach_to_gui(app->view_dispatcher, gui, ViewDispatcherTypeFullscreen);
+    view_dispatcher_attach_to_gui(app->view_dispatcher, gui, ViewDispatcherTypeWindow);
     view_dispatcher_set_event_callback_context(app->view_dispatcher, app);
 
     app->submenu = submenu_alloc();
     submenu_add_item(
-        app->submenu, "Test WS2812B", LedTesterSubmenuIndexLeds, led_tester_submenu_callback, app);
+        app->submenu, "Start in background", LedTesterSubmenuIndexStart, led_tester_submenu_callback, app);
+    submenu_add_item(
+        app->submenu, "Stop LEDs", LedTesterSubmenuIndexStop, led_tester_submenu_callback, app);
+    submenu_add_item(
+        app->submenu, "LED settings", LedTesterSubmenuIndexLeds, led_tester_submenu_callback, app);
     submenu_add_item(
         app->submenu, "About", LedTesterSubmenuIndexAbout, led_tester_submenu_callback, app);
     view_set_previous_callback(
@@ -496,6 +532,7 @@ static LedTesterApp* led_tester_app_alloc() {
  * @param      app  The led tester application object.
 */
 static void led_tester_app_free(LedTesterApp* app) {
+    led_tester_stop_leds(app);
     view_dispatcher_remove_view(app->view_dispatcher, LedTesterViewAbout);
     widget_free(app->widget_about);
     view_dispatcher_remove_view(app->view_dispatcher, LedTesterViewLeds);
