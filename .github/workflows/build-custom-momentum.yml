@@ -39,9 +39,12 @@ jobs:
 
       - name: Install Kuma LED service and menu app
         run: |
-          mkdir -p momentum/applications_user
-          cp -a integration/applications_user/kuma_led_service momentum/applications_user/
+          mkdir -p momentum/applications_user momentum/applications/services/kuma_led_service
+          cp -a integration/applications_user/kuma_led_service/. momentum/applications/services/kuma_led_service/
           cp -a integration/applications_user/kuma_led_app momentum/applications_user/
+          cp integration/applications_user/kuma_led_service/kuma_led_service.h momentum/applications_user/kuma_led_app/
+          sed -i 's|../../applications/services/loader/loader.h|../loader/loader.h|' momentum/applications/services/kuma_led_service/kuma_led_service.c
+          sed -i 's|#include "../kuma_led_service/kuma_led_service.h"|#include "kuma_led_service.h"|' momentum/applications_user/kuma_led_app/kuma_led_app.c
 
           python3 - <<'PY'
           from pathlib import Path
@@ -58,6 +61,9 @@ jobs:
           PY
 
           grep -n "kuma_led_service" momentum/applications/services/application.fam
+          test -f momentum/applications/services/kuma_led_service/kuma_led_service.c
+          test -f momentum/applications_user/kuma_led_app/kuma_led_service.h
+          grep -n 'apptype=FlipperAppType.SERVICE' momentum/applications/services/kuma_led_service/application.fam
           test -f momentum/applications_user/kuma_led_app/application.fam
           grep -n 'apptype=FlipperAppType.EXTERNAL' momentum/applications_user/kuma_led_app/application.fam
 
