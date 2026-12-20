@@ -1,9 +1,0 @@
-App(
-    appid="kuma_led_app",
-    name="Kuma LED",
-    apptype=FlipperAppType.APP,
-    entry_point="kuma_led_app",
-    stack_size=3 * 1024,
-    requires=["gui", "kuma_led_service"],
-    order=55,
-)
