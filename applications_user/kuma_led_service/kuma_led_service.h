@@ -17,3 +17,5 @@ void kuma_led_service_set_config(
 
 void kuma_led_service_start(KumaLedService* service);
 void kuma_led_service_stop(KumaLedService* service);
+
+void kuma_led_service_controller_enter(KumaLedService* service);
