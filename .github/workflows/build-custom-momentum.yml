@@ -1,3 +1,5 @@
+
+# Rebuild trigger: validate the external Kuma LED controller package.
 name: Build custom Momentum with Kuma LED
 
 on:
