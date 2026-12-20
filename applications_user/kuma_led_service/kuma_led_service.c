@@ -12,7 +12,7 @@
 #define KUMA_LED_FRAME_MS 250U
 #define KUMA_LED_EFFECT_COUNT 16U
 
-struct KumaLedService {
+typedef struct {
     FuriMutex* mutex;
     FuriMessageQueue* queue;
     bool running;
@@ -25,19 +25,9 @@ struct KumaLedService {
     bool otg_owned;
     LedDriver* driver;
     bool config_dirty;
-};
+} KumaLedServiceState;
 
-typedef struct {
-    bool running;
-    uint16_t led_count;
-    uint8_t effect;
-    uint8_t speed;
-    uint8_t brightness;
-    bool enable_5v;
-    bool suspended;
-} KumaLedConfig;
-
-static void kuma_led_update_power(KumaLedService* service, bool requested) {
+static void kuma_led_update_power(KumaLedServiceState* service, bool requested) {
     if(requested && !furi_hal_power_is_otg_enabled()) {
         for(uint8_t attempt = 0; attempt < 4; attempt++) {
             if(furi_hal_power_enable_otg()) {
@@ -219,7 +209,7 @@ static void kuma_led_process_command(KumaLedService* service, const KumaLedComma
 int32_t kuma_led_service(void* context) {
     UNUSED(context);
 
-    static KumaLedService service = {
+    static KumaLedServiceState service = {
         .running = false,
         .led_count = 8,
         .effect = 0,
@@ -267,13 +257,11 @@ int32_t kuma_led_service(void* context) {
             if(service.driver) {
                 kuma_led_update_power(&service, service.enable_5v);
                 KumaLedConfig config = {
-                    .running = true,
                     .led_count = service.led_count,
                     .effect = service.effect,
                     .speed = service.speed,
                     .brightness = service.brightness,
                     .enable_5v = service.enable_5v,
-                    .suspended = service.suspended,
                 };
                 if(config.speed > 0) phase += config.speed;
                 if(!was_running || config.speed > 0 || service.config_dirty) {
