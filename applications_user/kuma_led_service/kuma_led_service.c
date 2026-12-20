@@ -51,7 +51,6 @@ static void kuma_led_update_power(KumaLedService* service, bool requested) {
 }
 
 static void kuma_led_release_driver(KumaLedService* service) {
-    kuma_led_update_power(service, false);
     if(service->driver) {
         // Clear the strip before releasing the timer and DMA channels.
         for(uint32_t i = 0; i < KUMA_LED_MAX_COUNT; i++) {
@@ -61,6 +60,7 @@ static void kuma_led_release_driver(KumaLedService* service) {
         led_driver_free(service->driver);
         service->driver = NULL;
     }
+    kuma_led_update_power(service, false);
 }
 
 static void kuma_led_loader_callback(const void* message, void* context) {
