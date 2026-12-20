@@ -27,10 +27,13 @@ jobs:
 
       - name: Checkout pinned Momentum source
         run: |
-          git clone --recursive https://github.com/Next-Flip/Momentum-Firmware.git momentum
+          mkdir momentum
           cd momentum
-          git checkout e1784e7418d8b074e971983ceb6fef0f37e52ae4
-          git submodule update --init --recursive
+          git init
+          git remote add origin https://github.com/Next-Flip/Momentum-Firmware.git
+          git fetch --depth 1 origin e1784e7418d8b074e971983ceb6fef0f37e52ae4
+          git checkout --detach FETCH_HEAD
+          git submodule update --init --recursive --depth 1
 
       - name: Install Kuma LED service and menu app
         run: |
