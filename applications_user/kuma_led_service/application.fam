@@ -1,0 +1,9 @@
+App(
+    appid="kuma_led_service",
+    name="Kuma LED background service",
+    apptype=FlipperAppType.SERVICE,
+    entry_point="kuma_led_service",
+    stack_size=2 * 1024,
+    order=90,
+    sdk_headers=["kuma_led_service.h"],
+)
