@@ -1,0 +1,88 @@
+name: Build custom Momentum with Kuma LED
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [custom-momentum-ws2812b]
+    paths:
+      - "applications_user/**"
+      - ".github/workflows/build-custom-momentum.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Kuma LED integration
+        uses: actions/checkout@v4
+        with:
+          path: integration
+
+      - name: Checkout pinned Momentum source
+        run: |
+          git clone --recursive https://github.com/Next-Flip/Momentum-Firmware.git momentum
+          cd momentum
+          git checkout e1784e7418d8b074e971983ceb6fef0f37e52ae4
+          git submodule update --init --recursive
+
+      - name: Install Kuma LED service and menu app
+        run: |
+          mkdir -p momentum/applications_user
+          cp -a integration/applications_user/kuma_led_service momentum/applications_user/
+          cp -a integration/applications_user/kuma_led_app momentum/applications_user/
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          service_manifest = Path("momentum/applications/services/application.fam")
+          service_text = service_manifest.read_text()
+          if '"kuma_led_service"' not in service_text:
+              service_text = service_text.replace(
+                  "provides=[",
+                  'provides=[\n        "kuma_led_service",',
+                  1,
+              )
+          service_manifest.write_text(service_text)
+
+          main_manifest = Path("momentum/applications/main/application.fam")
+          main_text = main_manifest.read_text()
+          if '"kuma_led_app"' not in main_text:
+              main_text = main_text.replace(
+                  "provides=[",
+                  'provides=[\n        "kuma_led_app",',
+                  1,
+              )
+          main_manifest.write_text(main_text)
+          PY
+
+          grep -n "kuma_led_service" momentum/applications/services/application.fam
+          grep -n "kuma_led_app" momentum/applications/main/application.fam
+
+      - name: Match installed API version 87.0
+        working-directory: momentum
+        run: |
+          sed -i 's/^Version,+,87\.1,/Version,+,87.0,/' targets/f7/api_symbols.csv
+          grep '^Version,' targets/f7/api_symbols.csv
+
+      - name: Build F7 firmware update package
+        working-directory: momentum
+        env:
+          FBT_GIT_SUBMODULE_SHALLOW: 1
+        run: |
+          ./fbt TARGET_HW=7 DEBUG=0 COMPACT=1 copro_dist updater_package fap_dist
+          mkdir -p ../output
+          UPDATE_FILE="$(find dist -type f -name 'flipper-z-f7-update-*.tgz' -print -quit)"
+          test -n "$UPDATE_FILE"
+          cp "$UPDATE_FILE" ../output/
+          printf 'Momentum base: e1784e7418d8b074e971983ceb6fef0f37e52ae4\nKuma LED: built-in service + menu app\nAPI: 87.0\nTarget: F7\n' > ../output/BUILD_INFO.txt
+
+      - name: Upload update package
+        uses: actions/upload-artifact@v4
+        with:
+          name: kuma-momentum-f7-api87-update
+          path: output/*
+          if-no-files-found: error
+          retention-days: 14
