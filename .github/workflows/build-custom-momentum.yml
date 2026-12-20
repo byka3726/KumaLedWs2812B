@@ -53,16 +53,6 @@ jobs:
                   1,
               )
           service_manifest.write_text(service_text)
-
-          main_manifest = Path("momentum/applications/main/application.fam")
-          main_text = main_manifest.read_text()
-          if '"kuma_led_app"' not in main_text:
-              main_text = main_text.replace(
-                  "provides=[",
-                  'provides=[\n        "kuma_led_app",',
-                  1,
-              )
-          main_manifest.write_text(main_text)
           PY
 
           grep -n "kuma_led_service" momentum/applications/services/application.fam
