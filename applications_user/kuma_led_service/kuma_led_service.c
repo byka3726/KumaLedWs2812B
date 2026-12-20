@@ -150,7 +150,7 @@ static void kuma_led_render(LedDriver* driver, const KumaLedConfig* config, uint
     uint32_t safe_brightness = config->brightness;
     // Keep worst-case strip draw below roughly 600 mA when powered from Flipper's 5V rail.
     if(config->enable_5v) {
-        const uint32_t power_limited_brightness = 1000U / count;
+        const uint32_t power_limited_brightness = 500U / count;
         if(safe_brightness > power_limited_brightness) {
             safe_brightness = power_limited_brightness;
         }
