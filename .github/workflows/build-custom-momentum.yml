@@ -56,7 +56,8 @@ jobs:
           PY
 
           grep -n "kuma_led_service" momentum/applications/services/application.fam
-          grep -n "kuma_led_app" momentum/applications/main/application.fam
+          test -f momentum/applications_user/kuma_led_app/application.fam
+          grep -n 'apptype=FlipperAppType.EXTERNAL' momentum/applications_user/kuma_led_app/application.fam
 
       - name: Match installed API version 87.0
         working-directory: momentum
@@ -74,7 +75,7 @@ jobs:
           UPDATE_FILE="$(find dist -type f -name 'flipper-z-f7-update-*.tgz' -print -quit)"
           test -n "$UPDATE_FILE"
           cp "$UPDATE_FILE" ../output/
-          printf 'Momentum base: e1784e7418d8b074e971983ceb6fef0f37e52ae4\nKuma LED: built-in service + menu app\nAPI: 87.0\nTarget: F7\n' > ../output/BUILD_INFO.txt
+          printf 'Momentum base: e1784e7418d8b074e971983ceb6fef0f37e52ae4\nKuma LED: background service + external controller FAP\nAPI: 87.0\nTarget: F7\n' > ../output/BUILD_INFO.txt
 
       - name: Upload update package
         uses: actions/upload-artifact@v4
