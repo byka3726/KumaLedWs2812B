@@ -14,6 +14,7 @@
 
 struct KumaLedService {
     FuriMutex* mutex;
+    FuriMessageQueue* queue;
     bool running;
     uint16_t led_count;
     uint8_t effect;
@@ -166,6 +167,55 @@ static void kuma_led_render(LedDriver* driver, const KumaLedConfig* config, uint
     led_driver_transmit(driver, true);
 }
 
+static void kuma_led_process_command(KumaLedService* service, const KumaLedCommand* command) {
+    switch(command->type) {
+    case KumaLedCommandSetConfig:
+        if(command->config.led_count >= 1 && command->config.led_count <= KUMA_LED_MAX_COUNT &&
+           command->config.effect < KUMA_LED_EFFECT_COUNT && command->config.speed <= 3 &&
+           command->config.brightness <= 100) {
+            furi_mutex_acquire(service->mutex, FuriWaitForever);
+            service->led_count = command->config.led_count;
+            service->effect = command->config.effect;
+            service->speed = command->config.speed;
+            service->brightness = command->config.brightness;
+            service->enable_5v = command->config.enable_5v;
+            service->config_dirty = true;
+            furi_mutex_release(service->mutex);
+        }
+        break;
+    case KumaLedCommandStart:
+        furi_mutex_acquire(service->mutex, FuriWaitForever);
+        service->running = true;
+        furi_mutex_release(service->mutex);
+        break;
+    case KumaLedCommandStop:
+        furi_mutex_acquire(service->mutex, FuriWaitForever);
+        service->running = false;
+        furi_mutex_release(service->mutex);
+        break;
+    case KumaLedCommandControllerEnter:
+        furi_mutex_acquire(service->mutex, FuriWaitForever);
+        service->suspended = false;
+        furi_mutex_release(service->mutex);
+        break;
+    case KumaLedCommandGetConfig:
+        if(command->reply_queue) {
+            KumaLedConfig config;
+            furi_mutex_acquire(service->mutex, FuriWaitForever);
+            config.led_count = service->led_count;
+            config.effect = service->effect;
+            config.speed = service->speed;
+            config.brightness = service->brightness;
+            config.enable_5v = service->enable_5v;
+            furi_mutex_release(service->mutex);
+            furi_message_queue_put(command->reply_queue, &config, 100);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
 int32_t kuma_led_service(void* context) {
     UNUSED(context);
 
@@ -183,7 +233,9 @@ int32_t kuma_led_service(void* context) {
     };
     service.mutex = furi_mutex_alloc(FuriMutexTypeNormal);
     furi_check(service.mutex);
-    furi_record_create(RECORD_KUMA_LED, &service);
+    service.queue = furi_message_queue_alloc(8, sizeof(KumaLedCommand));
+    furi_check(service.queue);
+    furi_record_create(RECORD_KUMA_LED, service.queue);
 
     Loader* loader = furi_record_open(RECORD_LOADER);
     furi_pubsub_subscribe(loader_get_pubsub(loader), kuma_led_loader_callback, &service);
@@ -194,6 +246,11 @@ int32_t kuma_led_service(void* context) {
     FURI_LOG_I(TAG, "WS2812B service ready on C3");
 
     for(;;) {
+        KumaLedCommand command;
+        while(furi_message_queue_get(service.queue, &command, 0) == FuriStatusOk) {
+            kuma_led_process_command(&service, &command);
+        }
+
         furi_mutex_acquire(service.mutex, FuriWaitForever);
         const bool active = service.running && !service.suspended;
 
@@ -237,62 +294,3 @@ int32_t kuma_led_service(void* context) {
     return 0;
 }
 
-void kuma_led_service_set_config(
-    KumaLedService* service,
-    uint16_t led_count,
-    uint8_t effect,
-    uint8_t speed,
-    uint8_t brightness,
-    bool enable_5v) {
-    furi_check(service);
-    if(led_count < 1 || led_count > KUMA_LED_MAX_COUNT ||
-       effect >= KUMA_LED_EFFECT_COUNT || speed > 3 || brightness > 100) {
-        return;
-    }
-    furi_mutex_acquire(service->mutex, FuriWaitForever);
-    service->led_count = led_count;
-    service->effect = effect;
-    service->speed = speed;
-    service->brightness = brightness;
-    service->enable_5v = enable_5v;
-    service->config_dirty = true;
-    furi_mutex_release(service->mutex);
-}
-
-void kuma_led_service_start(KumaLedService* service) {
-    furi_check(service);
-    furi_mutex_acquire(service->mutex, FuriWaitForever);
-    service->running = true;
-    furi_mutex_release(service->mutex);
-}
-
-void kuma_led_service_stop(KumaLedService* service) {
-    furi_check(service);
-    furi_mutex_acquire(service->mutex, FuriWaitForever);
-    service->running = false;
-    furi_mutex_release(service->mutex);
-}
-
-void kuma_led_service_controller_enter(KumaLedService* service) {
-    furi_check(service);
-    furi_mutex_acquire(service->mutex, FuriWaitForever);
-    service->suspended = false;
-    furi_mutex_release(service->mutex);
-}
-
-void kuma_led_service_get_config(
-    KumaLedService* service,
-    uint16_t* led_count,
-    uint8_t* effect,
-    uint8_t* speed,
-    uint8_t* brightness,
-    bool* enable_5v) {
-    furi_check(service);
-    furi_mutex_acquire(service->mutex, FuriWaitForever);
-    if(led_count) *led_count = service->led_count;
-    if(effect) *effect = service->effect;
-    if(speed) *speed = service->speed;
-    if(brightness) *brightness = service->brightness;
-    if(enable_5v) *enable_5v = service->enable_5v;
-    furi_mutex_release(service->mutex);
-}
