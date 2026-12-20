@@ -77,7 +77,6 @@ static uint32_t led_tester_navigation_exit_callback(void* _context) {
     UNUSED(_context);
     LedTesterApp* app = global_app;
     if(app && app->model && app->model->led_running) {
-        view_dispatcher_send_to_back(app->view_dispatcher);
         return LedTesterViewSubmenu;
     }
     return VIEW_NONE;
@@ -117,7 +116,6 @@ static void led_tester_stop_leds(LedTesterApp* app) {
 
 static void led_tester_start_leds(LedTesterApp* app) {
     if(app->model->led_running) {
-        view_dispatcher_send_to_back(app->view_dispatcher);
         return;
     }
     app->led_driver =
@@ -131,7 +129,6 @@ static void led_tester_start_leds(LedTesterApp* app) {
     app->timer = furi_timer_alloc(led_tester_timer_callback, FuriTimerTypePeriodic, app);
     furi_timer_start(app->timer, 250);
     view_dispatcher_send_custom_event(app->view_dispatcher, LedTesterEventConfigChange);
-    view_dispatcher_send_to_back(app->view_dispatcher);
 }
 
 static void led_tester_submenu_callback(void* context, uint32_t index) {
@@ -407,7 +404,7 @@ static LedTesterApp* led_tester_app_alloc() {
 
     app->view_dispatcher = view_dispatcher_alloc();
     view_dispatcher_enable_queue(app->view_dispatcher);
-    view_dispatcher_attach_to_gui(app->view_dispatcher, gui, ViewDispatcherTypeWindow);
+    view_dispatcher_attach_to_gui(app->view_dispatcher, gui, ViewDispatcherTypeFullscreen);
     view_dispatcher_set_event_callback_context(app->view_dispatcher, app);
 
     app->submenu = submenu_alloc();
