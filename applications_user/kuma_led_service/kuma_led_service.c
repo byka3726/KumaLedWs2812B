@@ -57,6 +57,8 @@ static void kuma_led_release_driver(KumaLedService* service) {
             led_driver_set_led(service->driver, i, 0);
         }
         led_driver_transmit(service->driver, true);
+        // Return C3 to a neutral state before another app can claim the GPIO.
+        furi_hal_gpio_init(&gpio_ext_pc3, GpioModeAnalog, GpioPullNo, GpioSpeedLow);
         led_driver_free(service->driver);
         service->driver = NULL;
     }
