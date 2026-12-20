@@ -77,8 +77,8 @@ static uint32_t led_tester_navigation_exit_callback(void* _context) {
     UNUSED(_context);
     LedTesterApp* app = global_app;
     if(app && app->model && app->model->led_running) {
-        // Keep the event loop and LED timer alive, but hide the app window.
-        view_dispatcher_send_to_back(app->view_dispatcher);
+        // Keep the app open while LEDs run; background mode is disabled
+        // in this stable diagnostic build.
         return LedTesterViewSubmenu;
     }
     return VIEW_NONE;
@@ -446,12 +446,12 @@ static LedTesterApp* led_tester_app_alloc() {
 
     app->view_dispatcher = view_dispatcher_alloc();
     view_dispatcher_enable_queue(app->view_dispatcher);
-    view_dispatcher_attach_to_gui(app->view_dispatcher, gui, ViewDispatcherTypeWindow);
+    view_dispatcher_attach_to_gui(app->view_dispatcher, gui, ViewDispatcherTypeFullscreen);
     view_dispatcher_set_event_callback_context(app->view_dispatcher, app);
 
     app->submenu = submenu_alloc();
     submenu_add_item(
-        app->submenu, "Start in background", LedTesterSubmenuIndexStart, led_tester_submenu_callback, app);
+        app->submenu, "Start LEDs", LedTesterSubmenuIndexStart, led_tester_submenu_callback, app);
     submenu_add_item(
         app->submenu, "Stop LEDs", LedTesterSubmenuIndexStop, led_tester_submenu_callback, app);
     submenu_add_item(
