@@ -393,10 +393,14 @@ void led_tester_exit_leds_callback(void* _context) {
  * @return     LedTesterApp object.
 */
 static LedTesterApp* led_tester_app_alloc() {
-    LedTesterApp* app = (LedTesterApp*)malloc(sizeof(LedTesterApp));
+    LedTesterApp* app = (LedTesterApp*)calloc(1, sizeof(LedTesterApp));
+    furi_check(app);
     global_app = app;
 
-    app->model = (LedTesterModel*)malloc(sizeof(LedTesterModel));
+    app->model = (LedTesterModel*)calloc(1, sizeof(LedTesterModel));
+    furi_check(app->model);
+    app->timer = NULL;
+    app->led_driver = NULL;
     app->model->led_running = false;
 
     Gui* gui = furi_record_open(RECORD_GUI);
