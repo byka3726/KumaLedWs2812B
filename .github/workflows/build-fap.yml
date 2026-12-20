@@ -40,7 +40,7 @@ jobs:
       - name: Collect FAP
         run: |
           mkdir -p output
-          find momentum/dist -type f -name 'kuma_led_control.fap' -exec cp {} output/ \;
+          find momentum/build -type f -name 'kuma_led_control.fap' -exec cp {} output/ \;
           test -s output/kuma_led_control.fap
 
       - name: Upload FAP
