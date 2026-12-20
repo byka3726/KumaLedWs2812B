@@ -26,7 +26,7 @@
 #define LED_DRIVER_TDONE 2000U
 
 // Wait for 35ms for the DMA to complete. NOTE: 1000 leds*(850ns+450ns)*24 = 32ms
-#define LED_DRIVER_SETINEL_WAIT_MS 35
+#define LED_DRIVER_SETINEL_WAIT_MS 10
 
 struct LedDriver {
     LL_DMA_InitTypeDef dma_gpio_update;
