@@ -60,7 +60,11 @@ typedef struct {
 
 // Hack so that we can access the application object from a variable_item_list on_enter/exit callback.
 static LedTesterApp* global_app = NULL;
+static const GpioPin* setting_led_pin_values[];
+static void led_tester_5v_power_on(void);
 static void led_tester_5v_power_off(void);
+static void led_tester_timer_callback(void* context);
+static bool led_tester_custom_event_callback(void* context, uint32_t event);
 
 /**
  * @brief      Callback for exiting the application.
