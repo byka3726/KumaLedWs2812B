@@ -77,8 +77,8 @@ static uint32_t led_tester_navigation_exit_callback(void* _context) {
     UNUSED(_context);
     LedTesterApp* app = global_app;
     if(app && app->model && app->model->led_running) {
-        // Keep the app open while LEDs run; background mode is disabled
-        // in this stable diagnostic build.
+        // Hide the app viewport behind the desktop while keeping its event loop alive.
+        view_dispatcher_send_to_back(app->view_dispatcher);
         return LedTesterViewSubmenu;
     }
     return VIEW_NONE;
