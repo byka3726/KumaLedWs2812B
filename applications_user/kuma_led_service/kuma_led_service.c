@@ -3,7 +3,7 @@
 #include <furi.h>
 #include <furi_hal.h>
 #include <furi_hal_power.h>
-#include <loader.h>
+#include "../../applications/services/loader/loader.h"
 
 #include "led_driver.h"
 
