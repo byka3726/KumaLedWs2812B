@@ -5,5 +5,5 @@ App(
     entry_point="kuma_led_service",
     stack_size=2 * 1024,
     requires=["loader"],
-    order=90,
+    order=95,
 )
