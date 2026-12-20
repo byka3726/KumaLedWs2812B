@@ -45,6 +45,20 @@ static const char* const brightness_names[] =
     {"1%", "2%", "3%", "5%", "10%", "20%", "25%", "50%", "75%", "100%"};
 static const char* const power_names[] = {"No", "Yes"};
 
+static uint8_t kuma_led_count_index(uint16_t count) {
+    for(uint8_t i = 0; i < COUNT_OF(led_counts); i++) {
+        if(led_counts[i] == count) return i;
+    }
+    return 2;
+}
+
+static uint8_t kuma_led_brightness_index(uint8_t brightness) {
+    for(uint8_t i = 0; i < COUNT_OF(brightness_values); i++) {
+        if(brightness_values[i] == brightness) return i;
+    }
+    return 3;
+}
+
 static void kuma_led_apply_config(KumaLedApp* app) {
     kuma_led_service_set_config(
         app->service,
@@ -124,12 +138,14 @@ static KumaLedApp* kuma_led_app_alloc(void) {
     KumaLedApp* app = calloc(1, sizeof(KumaLedApp));
     furi_check(app);
 
-    app->led_count = 8;
-    app->effect = 0;
-    app->speed = 1;
-    app->brightness = 5;
-    app->enable_5v = false;
     app->service = furi_record_open(RECORD_KUMA_LED);
+    kuma_led_service_get_config(
+        app->service,
+        &app->led_count,
+        &app->effect,
+        &app->speed,
+        &app->brightness,
+        &app->enable_5v);
     kuma_led_service_controller_enter(app->service);
 
     Gui* gui = furi_record_open(RECORD_GUI);
@@ -146,35 +162,36 @@ static KumaLedApp* kuma_led_app_alloc(void) {
     app->settings = variable_item_list_alloc();
     VariableItem* item = variable_item_list_add(
         app->settings, "LED count", COUNT_OF(led_count_names), kuma_led_count_changed, app);
-    variable_item_set_current_value_index(item, 2);
-    variable_item_set_current_value_text(item, led_count_names[2]);
+    uint8_t count_index = kuma_led_count_index(app->led_count);
+    variable_item_set_current_value_index(item, count_index);
+    variable_item_set_current_value_text(item, led_count_names[count_index]);
 
     item = variable_item_list_add(
         app->settings, "Effect", COUNT_OF(effect_names), kuma_led_effect_changed, app);
-    variable_item_set_current_value_index(item, 0);
-    variable_item_set_current_value_text(item, effect_names[0]);
+    variable_item_set_current_value_index(item, app->effect);
+    variable_item_set_current_value_text(item, effect_names[app->effect]);
 
     item = variable_item_list_add(
         app->settings, "Speed", COUNT_OF(speed_names), kuma_led_speed_changed, app);
-    variable_item_set_current_value_index(item, 1);
-    variable_item_set_current_value_text(item, speed_names[1]);
+    variable_item_set_current_value_index(item, app->speed);
+    variable_item_set_current_value_text(item, speed_names[app->speed]);
 
     item = variable_item_list_add(
         app->settings, "Brightness", COUNT_OF(brightness_names), kuma_led_brightness_changed, app);
-    variable_item_set_current_value_index(item, 3);
-    variable_item_set_current_value_text(item, brightness_names[3]);
+    uint8_t brightness_index = kuma_led_brightness_index(app->brightness);
+    variable_item_set_current_value_index(item, brightness_index);
+    variable_item_set_current_value_text(item, brightness_names[brightness_index]);
 
     item = variable_item_list_add(
         app->settings, "+5V output", COUNT_OF(power_names), kuma_led_power_changed, app);
-    variable_item_set_current_value_index(item, 0);
-    variable_item_set_current_value_text(item, power_names[0]);
+    variable_item_set_current_value_index(item, app->enable_5v ? 1 : 0);
+    variable_item_set_current_value_text(item, power_names[app->enable_5v ? 1 : 0]);
 
     view_set_previous_callback(
         variable_item_list_get_view(app->settings), kuma_led_settings_back);
     view_dispatcher_add_view(
         app->dispatcher, KumaLedViewSettings, variable_item_list_get_view(app->settings));
 
-    kuma_led_apply_config(app);
     view_dispatcher_switch_to_view(app->dispatcher, KumaLedViewMenu);
     return app;
 }
