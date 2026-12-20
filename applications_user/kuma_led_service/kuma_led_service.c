@@ -269,3 +269,20 @@ void kuma_led_service_controller_enter(KumaLedService* service) {
     service->suspended = false;
     furi_mutex_release(service->mutex);
 }
+
+void kuma_led_service_get_config(
+    KumaLedService* service,
+    uint16_t* led_count,
+    uint8_t* effect,
+    uint8_t* speed,
+    uint8_t* brightness,
+    bool* enable_5v) {
+    furi_check(service);
+    furi_mutex_acquire(service->mutex, FuriWaitForever);
+    if(led_count) *led_count = service->led_count;
+    if(effect) *effect = service->effect;
+    if(speed) *speed = service->speed;
+    if(brightness) *brightness = service->brightness;
+    if(enable_5v) *enable_5v = service->enable_5v;
+    furi_mutex_release(service->mutex);
+}
