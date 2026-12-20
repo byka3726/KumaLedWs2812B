@@ -1,4 +1,4 @@
-#include "kuma_led_service.h"
+#include "../kuma_led_service/kuma_led_service.h"
 
 #include <furi.h>
 #include <gui/gui.h>
