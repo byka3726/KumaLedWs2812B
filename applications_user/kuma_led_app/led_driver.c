@@ -22,11 +22,11 @@
 #define LED_DRIVER_T1H 800U
 #define LED_DRIVER_T0L 850U
 #define LED_DRIVER_T1L 450U
-#define LED_DRIVER_TRESETL 300 * 1000U
+#define LED_DRIVER_TRESETL 55 * 1000U
 #define LED_DRIVER_TDONE 2000U
 
 // Wait for 35ms for the DMA to complete. NOTE: 1000 leds*(850ns+450ns)*24 = 32ms
-#define LED_DRIVER_SETINEL_WAIT_MS 10
+#define LED_DRIVER_SETINEL_WAIT_MS 35
 
 struct LedDriver {
     LL_DMA_InitTypeDef dma_gpio_update;
@@ -226,13 +226,11 @@ static void led_driver_add_color(LedDriver* led_driver, uint32_t rrggbb) {
 
     for(int i = 23; i >= 0; i--) {
         if(ggrrbb & (1 << i)) {
-            // WS2812B bit 1: long HIGH, short LOW.
-            led_driver_add_period(led_driver, LED_DRIVER_T1H);
+            led_driver_add_period(led_driver, LED_DRIVER_T0L);
             led_driver_add_period(led_driver, LED_DRIVER_T1L);
         } else {
-            // WS2812B bit 0: short HIGH, long LOW.
             led_driver_add_period(led_driver, LED_DRIVER_T0H);
-            led_driver_add_period(led_driver, LED_DRIVER_T0L);
+            led_driver_add_period(led_driver, LED_DRIVER_T1H);
         }
     }
 }
@@ -251,8 +249,6 @@ void led_driver_transmit(LedDriver* led_driver, bool transmit_if_clean) {
 
     furi_hal_gpio_init(led_driver->gpio, GpioModeOutputPushPull, GpioPullNo, GpioSpeedVeryHigh);
     furi_hal_gpio_write(led_driver->gpio, false);
-    // Guarantee the WS2812B reset/latch interval before starting a new frame.
-    furi_delay_us(LED_DRIVER_TRESETL / 1000U);
 
     const uint32_t bit_set = led_driver->gpio->pin << GPIO_BSRR_BS0_Pos;
     const uint32_t bit_reset = led_driver->gpio->pin << GPIO_BSRR_BR0_Pos;
