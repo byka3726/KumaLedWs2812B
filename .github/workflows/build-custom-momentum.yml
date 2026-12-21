@@ -1,32 +1,21 @@
-
-# Rebuild trigger: validate the external Kuma LED controller package.
-name: Build custom Momentum with Kuma LED
-
+name: Build standalone Kuma LED FAP
 on:
   workflow_dispatch:
   push:
     branches: [custom-momentum-ws2812b]
     paths:
-      - "applications_user/**"
+      - "applications_user/kuma_led_app/**"
       - ".github/workflows/build-custom-momentum.yml"
-
-concurrency:
-  group: kuma-momentum-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     steps:
-      - name: Checkout Kuma LED integration
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           path: integration
-
       - name: Checkout pinned Momentum source
         run: |
           mkdir momentum
@@ -36,63 +25,29 @@ jobs:
           git fetch --depth 1 origin e1784e7418d8b074e971983ceb6fef0f37e52ae4
           git checkout --detach FETCH_HEAD
           git submodule update --init --recursive --depth 1
-
-      - name: Install Kuma LED service and menu app
+      - name: Install standalone app
         run: |
-          mkdir -p momentum/applications_user momentum/applications/services/kuma_led_service
-          cp -a integration/applications_user/kuma_led_service/. momentum/applications/services/kuma_led_service/
+          mkdir -p momentum/applications_user
           cp -a integration/applications_user/kuma_led_app momentum/applications_user/
-          cp integration/applications_user/kuma_led_service/kuma_led_service.h momentum/applications_user/kuma_led_app/
-          sed -i 's|../../applications/services/loader/loader.h|../loader/loader.h|' momentum/applications/services/kuma_led_service/kuma_led_service.c
-          sed -i 's|#include "../kuma_led_service/kuma_led_service.h"|#include "kuma_led_service.h"|' momentum/applications_user/kuma_led_app/kuma_led_app.c
-
-          python3 - <<'PY'
-          from pathlib import Path
-
-          service_manifest = Path("momentum/applications/services/application.fam")
-          service_text = service_manifest.read_text()
-          if '"kuma_led_service"' not in service_text:
-              service_text = service_text.replace(
-                  "provides=[",
-                  'provides=[\n        "kuma_led_service",',
-                  1,
-              )
-          service_manifest.write_text(service_text)
-          PY
-
-          grep -n "kuma_led_service" momentum/applications/services/application.fam
-          test -f momentum/applications/services/kuma_led_service/kuma_led_service.c
-          test -f momentum/applications_user/kuma_led_app/kuma_led_service.h
-          grep -n 'apptype=FlipperAppType.SERVICE' momentum/applications/services/kuma_led_service/application.fam
-          test -f momentum/applications_user/kuma_led_app/application.fam
-          grep -n 'apptype=FlipperAppType.EXTERNAL' momentum/applications_user/kuma_led_app/application.fam
-
       - name: Match installed API version 87.0
         working-directory: momentum
         run: |
           sed -i 's/^Version,+,87\.1,/Version,+,87.0,/' targets/f7/api_symbols.csv
           grep '^Version,' targets/f7/api_symbols.csv
-
-      - name: Build F7 firmware update package
+      - name: Build FAP only
         working-directory: momentum
         env:
           FBT_GIT_SUBMODULE_SHALLOW: 1
         run: |
-          ./fbt TARGET_HW=7 DEBUG=0 COMPACT=1 copro_dist updater_package fap_dist
-          mkdir -p ../output
-          UPDATE_FILE="$(find dist -type f -name 'flipper-z-f7-update-*.tgz' -print -quit)"
-          test -n "$UPDATE_FILE"
-          cp "$UPDATE_FILE" ../output/
+          ./fbt fap_kuma_led_app
           FAP_FILE="$(find dist/f7-C/apps/GPIO -type f -name 'kuma_led_app.fap' -print -quit)"
           test -n "$FAP_FILE"
-          mkdir -p ../output/apps/GPIO
-          cp "$FAP_FILE" ../output/apps/GPIO/
-          printf 'Momentum base: e1784e7418d8b074e971983ceb6fef0f37e52ae4\nKuma LED: background service + external controller FAP\nAPI: 87.0\nTarget: F7\nFAP: apps/GPIO/kuma_led_app.fap\n' > ../output/BUILD_INFO.txt
-
-      - name: Upload update package
-        uses: actions/upload-artifact@v4
+          mkdir -p ../output
+          cp "$FAP_FILE" ../output/kuma_led_app.fap
+          sha256sum ../output/kuma_led_app.fap
+      - uses: actions/upload-artifact@v4
         with:
-          name: kuma-momentum-f7-api87-update
-          path: output/*
+          name: kuma-led-standalone-fap-api87
+          path: output/kuma_led_app.fap
           if-no-files-found: error
           retention-days: 14
