@@ -22,7 +22,7 @@
 #define LED_DRIVER_T1H 800U
 #define LED_DRIVER_T0L 850U
 #define LED_DRIVER_T1L 450U
-#define LED_DRIVER_TRESETL 55 * 1000U
+#define LED_DRIVER_TRESETL 300 * 1000U
 #define LED_DRIVER_TDONE 2000U
 
 // Wait for 35ms for the DMA to complete. NOTE: 1000 leds*(850ns+450ns)*24 = 32ms
@@ -226,11 +226,13 @@ static void led_driver_add_color(LedDriver* led_driver, uint32_t rrggbb) {
 
     for(int i = 23; i >= 0; i--) {
         if(ggrrbb & (1 << i)) {
-            led_driver_add_period(led_driver, LED_DRIVER_T0L);
+            // WS2812B bit 1: long HIGH, short LOW.
+            led_driver_add_period(led_driver, LED_DRIVER_T1H);
             led_driver_add_period(led_driver, LED_DRIVER_T1L);
         } else {
+            // WS2812B bit 0: short HIGH, long LOW.
             led_driver_add_period(led_driver, LED_DRIVER_T0H);
-            led_driver_add_period(led_driver, LED_DRIVER_T1H);
+            led_driver_add_period(led_driver, LED_DRIVER_T0L);
         }
     }
 }
