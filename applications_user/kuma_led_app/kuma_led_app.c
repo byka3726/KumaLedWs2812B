@@ -228,7 +228,7 @@ static const char* setting_led_count_config_label = "LED Count";
 static uint16_t setting_led_count_values[] = {1, 5, 8, 10, 15, 20, 30, 40, 50, 60, 75, 100, 125, 150};
 static char* setting_led_count_names[] =
     {"1", "5", "8", "10", "15", "20", "30", "40", "50", "60", "75", "100", "125", "150"};
-static uint8_t setting_led_count_default_index = 5; // 30 LEDs
+static uint8_t setting_led_count_default_index = 2; // 8 LEDs
 static void led_tester_setting_led_count_change(VariableItem* item) {
     LedTesterApp* app = variable_item_get_context(item);
     LedTesterModel* model = app->model;
@@ -484,7 +484,7 @@ static LedTesterApp* led_tester_app_alloc() {
         COUNT_OF(setting_led_count_names),
         led_tester_setting_led_count_change,
         app);
-    uint8_t setting_led_count_index = 2;
+    uint8_t setting_led_count_index = setting_led_count_default_index;
     variable_item_set_current_value_index(item, setting_led_count_index);
     variable_item_set_current_value_text(item, setting_led_count_names[setting_led_count_index]);
     app->model->led_count = setting_led_count_values[setting_led_count_index];
