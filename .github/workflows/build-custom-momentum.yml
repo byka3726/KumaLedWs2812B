@@ -40,7 +40,7 @@ jobs:
           FBT_GIT_SUBMODULE_SHALLOW: 1
         run: |
           ./fbt fap_kuma_led_app
-          FAP_FILE="$(find dist/f7-C/apps/GPIO -type f -name 'kuma_led_app.fap' -print -quit)"
+          FAP_FILE="$(find build dist -type f -name 'kuma_led_app.fap' -print -quit 2>/dev/null || true)"
           test -n "$FAP_FILE"
           mkdir -p ../output
           cp "$FAP_FILE" ../output/kuma_led_app.fap
