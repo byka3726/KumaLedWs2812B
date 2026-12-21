@@ -102,6 +102,15 @@ static int32_t render_thread(void* ctx){
  }
  return 0;
 }
+static void led_power_on(void){
+ uint8_t attempts=5;
+ while(--attempts>0){
+  if(furi_hal_power_enable_otg()) break;
+ }
+}
+static void led_power_off(void){
+ if(furi_hal_power_is_otg_enabled()) furi_hal_power_disable_otg();
+}
 static void stop_leds(App* a){
  if(!a->running)return;
  a->running=false;
@@ -113,9 +122,11 @@ static void stop_leds(App* a){
  furi_delay_us(80);
  furi_hal_gpio_init(&gpio_ext_pc3,GpioModeAnalog,GpioPullNo,GpioSpeedLow);
  led_driver_free(a->driver);a->driver=NULL;
+ led_power_off();
 }
 static void start_leds(App* a){
  if(a->running)return;
+ led_power_on();
  a->driver=led_driver_alloc(LEDS,&gpio_ext_pc3);
  a->running=true;
  a->thread=furi_thread_alloc();
