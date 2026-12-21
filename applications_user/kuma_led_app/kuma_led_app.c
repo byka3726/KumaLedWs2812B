@@ -50,7 +50,7 @@ static uint32_t mix(uint32_t a,uint32_t b,uint8_t t){
  return rgb(r,g,bl);
 }
 static uint32_t pixel(uint8_t e,uint32_t i,uint32_t p){
- uint8_t x=(uint8_t)(i*32+p*3), q=(uint8_t)(p*5+i*19);
+ uint8_t q=(uint8_t)(p*5+i*19);
  uint32_t c=0;
  switch(e){
  case 0:c=0xFF0000;break; case 1:c=0x00FF00;break; case 2:c=0x0000FF;break; case 3:c=0xFFFFFF;break;
