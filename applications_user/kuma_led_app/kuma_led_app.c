@@ -128,9 +128,9 @@ static void start_leds(App* a){
 static uint32_t menu_back(void* c){UNUSED(c);return VIEW_NONE;}
 static uint32_t settings_back(void* c){UNUSED(c);return 0;}
 static void menu_cb(void* c,uint32_t i){App*a=c;if(i==0)start_leds(a);else if(i==1)stop_leds(a);else view_dispatcher_switch_to_view(a->dispatcher,1);}
-static void effect_changed(VariableItem*i){App*a=variable_item_get_context(i);a->effect=variable_item_get_current_value_index(i);variable_item_set_current_value_text(i,names[a->effect]);}
-static void speed_changed(VariableItem*i){App*a=variable_item_get_context(i);a->speed=variable_item_get_current_value_index(i);variable_item_set_current_value_text(i,speeds[a->speed]);}
-static void bright_changed(VariableItem*i){App*a=variable_item_get_context(i);a->brightness=variable_item_get_current_value_index(i);variable_item_set_current_value_text(i,brightness_names[a->brightness]);}
+static void effect_changed(VariableItem*i){App*a=variable_item_get_context(i);furi_mutex_acquire(a->mutex,FuriWaitForever);a->effect=variable_item_get_current_value_index(i);uint8_t e=a->effect;furi_mutex_release(a->mutex);variable_item_set_current_value_text(i,names[e]);}
+static void speed_changed(VariableItem*i){App*a=variable_item_get_context(i);furi_mutex_acquire(a->mutex,FuriWaitForever);a->speed=variable_item_get_current_value_index(i);uint8_t s=a->speed;furi_mutex_release(a->mutex);variable_item_set_current_value_text(i,speeds[s]);}
+static void bright_changed(VariableItem*i){App*a=variable_item_get_context(i);furi_mutex_acquire(a->mutex,FuriWaitForever);a->brightness=variable_item_get_current_value_index(i);uint8_t b=a->brightness;furi_mutex_release(a->mutex);variable_item_set_current_value_text(i,brightness_names[b]);}
 int32_t kuma_led_app(void* context){
  UNUSED(context);App a={0};a.brightness=2;a.mutex=furi_mutex_alloc(FuriMutexTypeNormal);
  Gui*gui=furi_record_open(RECORD_GUI);a.dispatcher=view_dispatcher_alloc();view_dispatcher_attach_to_gui(a.dispatcher,gui,ViewDispatcherTypeFullscreen);
