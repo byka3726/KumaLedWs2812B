@@ -9,7 +9,7 @@
 
 #define LEDS 8
 #define EFFECTS 36
-#define TAG "KumaLED"
+#define TAG "KumaLED" // standalone FAP build
 
 typedef struct {
     ViewDispatcher* dispatcher;
